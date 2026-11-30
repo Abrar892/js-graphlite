@@ -89,6 +89,42 @@ class Graph {
     return id;
   }
 
+  /**
+   * Insert a node with an explicit id (used by persistence replay and
+   * import). Throws if the id is already taken.
+   */
+  insertNode({ id, labels, properties }) {
+    if (this.nodes.has(id)) throw new Error(`node id ${id} already exists`);
+    const cleanLabels = assertLabels(labels);
+    const cleanProps = assertProperties(properties, 'node');
+    const node = { id, labels: cleanLabels, properties: { ...cleanProps } };
+    this.nodes.set(id, node);
+    for (const label of cleanLabels) addToIndex(this._labelIndex, label, id);
+    if (typeof id === 'number') this._nextNodeId = Math.max(this._nextNodeId, id + 1);
+    return id;
+  }
+
+  /**
+   * Insert an edge with an explicit id (used by persistence replay and
+   * import). Throws if the id is taken or either endpoint is missing.
+   */
+  insertEdge({ id, type, from, to, properties }) {
+    if (this.edges.has(id)) throw new Error(`edge id ${id} already exists`);
+    if (typeof type !== 'string' || type === '') {
+      throw new TypeError('edge type must be a non-empty string');
+    }
+    if (!this.nodes.has(from)) throw new Error(`no node with id ${from}`);
+    if (!this.nodes.has(to)) throw new Error(`no node with id ${to}`);
+    const cleanProps = assertProperties(properties, 'edge');
+    const edge = { id, type, from, to, properties: { ...cleanProps } };
+    this.edges.set(id, edge);
+    addToIndex(this._typeIndex, type, id);
+    addToIndex(this._outIndex, from, id);
+    addToIndex(this._inIndex, to, id);
+    if (typeof id === 'number') this._nextEdgeId = Math.max(this._nextEdgeId, id + 1);
+    return id;
+  }
+
   getNode(id) {
     const node = this.nodes.get(id);
     if (!node) return null;
