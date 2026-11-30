@@ -57,8 +57,9 @@ node src/cli.js shortest-path 1 3 --dir ./graphlite-data
    to seed its first pattern step and extends bindings step by step.
 
 2. **Journal + snapshot durability, borrowed from real databases.**
-   Every mutation appends one JSON record to an append-only journal
-   before it is visible, so a crash loses at most the mutation in flight.
+   Every mutation appends one JSON record to an append-only journal as
+   part of the mutation, so a crash loses at most the mutation in flight —
+   the in-memory change and its journal record disappear together.
    `checkpoint` folds the journal into a snapshot (written atomically via
    temp file + rename) and truncates the journal. On open, a torn final
    journal line — a partial write from a crash — is discarded and the
