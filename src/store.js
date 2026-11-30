@@ -129,6 +129,37 @@ class GraphStore {
     this.journalRecords = 0;
   }
 
+  /**
+   * Import a snapshot-format dump ({ nodes: [...], edges: [...] }) with
+   * explicit ids, journaling every record so the import is durable and
+   * replays like any other mutation. Returns { nodes, edges } counts.
+   */
+  importGraph(data) {
+    if (!data || typeof data !== 'object' || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+      throw new TypeError('import data must be { nodes: [...], edges: [...] }');
+    }
+    // Validate everything before mutating anything.
+    for (const node of data.nodes) {
+      if (this.graph.hasNode(node.id)) throw new Error(`node id ${node.id} already exists`);
+    }
+    for (const edge of data.edges) {
+      if (this.graph.getEdge(edge.id)) throw new Error(`edge id ${edge.id} already exists`);
+    }
+    let nodes = 0;
+    let edges = 0;
+    for (const node of data.nodes) {
+      this.graph.insertNode(node);
+      this._append({ op: 'createNode', node: this.graph.getNode(node.id) });
+      nodes++;
+    }
+    for (const edge of data.edges) {
+      this.graph.insertEdge(edge);
+      this._append({ op: 'createEdge', edge: this.graph.getEdge(edge.id) });
+      edges++;
+    }
+    return { nodes, edges };
+  }
+
   /** Delete all data and start from an empty graph. */
   clear() {
     this.graph.clear();
